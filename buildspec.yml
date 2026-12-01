@@ -32,11 +32,11 @@ phases:
       - docker tag $REPOSITORY_NAME:latest $REPOSITORY_URI:$IMAGE_TAG
       - docker push $REPOSITORY_URI:$IMAGE_TAG
 
+
   post_build:
     commands:
       - echo "Preparing deployment artifact..."
       - mkdir -p deployment
-      - cp appspec.yml deployment/
       - cp -r scripts deployment/
       - printf '{"ImageURI":"%s"}' "$REPOSITORY_URI:$IMAGE_TAG" > deployment/imageDetail.json
       - echo "Build completed successfully!"
@@ -44,6 +44,6 @@ phases:
 artifacts:
   base-directory: deployment
   files:
-    - appspec.yml
     - imageDetail.json
     - scripts/**/*
+

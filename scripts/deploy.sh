@@ -5,8 +5,11 @@ set -e
 
 REGION="ap-south-1"
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+IMAGE_DETAIL_FILE="$SCRIPT_DIR/../imageDetail.json"
+
 IMAGE_URI=$(python3 -c \
-"import json; print(json.load(open('/opt/session23-cicd/imageDetail.json'))['ImageURI'])")
+"import json; print(json.load(open('$IMAGE_DETAIL_FILE'))['ImageURI'])")
 
 ACCOUNT_ID=$(echo "$IMAGE_URI" | cut -d. -f1)
 
@@ -16,11 +19,16 @@ aws ecr get-login-password --region "$REGION" | \
 docker login --username AWS --password-stdin \
 "$ACCOUNT_ID.dkr.ecr.$REGION.amazonaws.com"
 
-echo "Pulling Docker image..."
+echo "Pulling latest Docker image..."
 
 docker pull "$IMAGE_URI"
 
-echo "Starting application..."
+echo "Stopping existing container if it exists..."
+
+docker stop session23-app || true
+docker rm session23-app || true
+
+echo "Starting updated application..."
 
 docker run -d \
     --name session23-app \
