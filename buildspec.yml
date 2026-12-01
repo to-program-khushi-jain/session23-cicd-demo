@@ -1,0 +1,49 @@
+
+version: 0.2
+
+env:
+  variables:
+    AWS_DEFAULT_REGION: ap-south-1
+    REPOSITORY_NAME: session23-cicd-demo
+
+phases:
+
+  install:
+    runtime-versions:
+      nodejs: 20
+      python: 3.12
+
+  pre_build:
+    commands:
+      - echo "Starting code validation..."
+      - npx --yes htmlhint index.html
+      - node --check script.js
+      - bash scripts/test.sh
+      - echo "Logging in to Amazon ECR..."
+      - ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+      - REPOSITORY_URI=$ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com/$REPOSITORY_NAME
+      - IMAGE_TAG=$(echo $CODEBUILD_RESOLVED_SOURCE_VERSION | cut -c 1-7)
+      - aws ecr get-login-password --region $AWS_DEFAULT_REGION | docker login --username AWS --password-stdin $ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com
+
+  build:
+    commands:
+      - echo "Building Docker image..."
+      - docker build -t $REPOSITORY_NAME .
+      - docker tag $REPOSITORY_NAME:latest $REPOSITORY_URI:$IMAGE_TAG
+      - docker push $REPOSITORY_URI:$IMAGE_TAG
+
+  post_build:
+    commands:
+      - echo "Preparing deployment artifact..."
+      - mkdir -p deployment
+      - cp appspec.yml deployment/
+      - cp -r scripts deployment/
+      - printf '{"ImageURI":"%s"}' "$REPOSITORY_URI:$IMAGE_TAG" > deployment/imageDetail.json
+      - echo "Build completed successfully!"
+
+artifacts:
+  base-directory: deployment
+  files:
+    - appspec.yml
+    - imageDetail.json
+    - scripts/**/*
